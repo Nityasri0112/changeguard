@@ -1,0 +1,5 @@
+{
+  "devDependencies": {
+    "@oasdiff/oasdiff": "^1.46.0"
+  }
+}

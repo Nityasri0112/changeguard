@@ -1,0 +1,1 @@
+[{"id":"response-required-property-removed","text":"removed the required property `email` from the response with the `200` status","level":3,"operation":"GET","path":"/users","section":"paths","baseSource":{"file":"../samples/old-api.yaml","line":24,"column":19,"endLine":25,"endColumn":33},"fingerprint":"b59579da08d6"}]
