@@ -19,6 +19,8 @@ def test_compare_openapi_specs_returns_parsed_changes():
     ]
 
     completed_process = Mock()
+    completed_process.returncode = 0
+    completed_process.stderr = ""
     completed_process.stdout = json.dumps(expected_changes)
 
     with patch(
