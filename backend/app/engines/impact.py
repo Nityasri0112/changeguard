@@ -38,6 +38,7 @@ def analyze_impact(
                 "path": path,
                 "operation": change.get("operation"),
                 "description": change.get("text"),
+                "severity": change.get("level", 1),
                 "affected_consumers": affected_consumers,
                 "impact_count": len(affected_consumers),
             }

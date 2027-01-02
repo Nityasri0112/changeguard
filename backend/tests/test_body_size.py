@@ -1,4 +1,6 @@
+
 """Tests for the ASGI body size limit middleware on /analysis/run."""
+
 import json
 from unittest.mock import patch
 
@@ -39,14 +41,16 @@ _IMPACT_ITEM = {
     "path": "/users",
     "operation": "GET",
     "description": "removed the required property `email`",
+    "severity": 3,
     "affected_consumers": [],
     "impact_count": 0,
+    "risk_score": 60,
+    "risk_level": "medium",
 }
 
 
 def _make_body_of_size(target_bytes: int) -> bytes:
     """Build a JSON request body whose encoded size is at least target_bytes."""
-    # Pad old_spec with spaces to reach the target size.
     base = {"old_spec": "", "new_spec": _VALID_NEW_SPEC, "consumer_sources": {}}
     base_bytes = len(json.dumps(base).encode())
     padding = max(0, target_bytes - base_bytes)
@@ -64,7 +68,6 @@ def test_body_below_limit_passes(mock_service):
         json={"old_spec": _VALID_OLD_SPEC, "new_spec": _VALID_NEW_SPEC},
     )
 
-    # Service was called — middleware did not block it.
     assert response.status_code == 200
     mock_service.assert_called_once()
 
@@ -84,12 +87,7 @@ def test_body_above_limit_returns_413():
 
 
 def test_body_exactly_at_limit_passes():
-    """A request body of exactly the limit size is not rejected by the middleware.
-
-    Note: the Pydantic field validators will reject this payload because the
-    spec content is whitespace, not valid YAML. The important assertion is that
-    the middleware returns 422 (Pydantic), not 413 (middleware).
-    """
+    """A request body of exactly the limit size is not rejected by middleware."""
     at_limit_body = _make_body_of_size(_ANALYSIS_BODY_LIMIT)
 
     response = client.post(
@@ -98,20 +96,13 @@ def test_body_exactly_at_limit_passes():
         headers={"Content-Type": "application/json"},
     )
 
-    # Middleware passed it through; Pydantic rejected the whitespace spec.
     assert response.status_code != 413
 
 
 def test_chunked_body_above_limit_returns_413():
-    """A chunked request (no Content-Length) exceeding the limit returns 413.
-
-    httpx sends a generator as a chunked transfer encoding request,
-    which arrives without a Content-Length header. The middleware must
-    count actual bytes received, not rely on the header.
-    """
+    """A chunked request exceeding the limit returns HTTP 413."""
     oversized_body = _make_body_of_size(_ANALYSIS_BODY_LIMIT + 1)
 
-    # Yield the body in two chunks to simulate chunked transfer encoding.
     def chunked():
         mid = len(oversized_body) // 2
         yield oversized_body[:mid]
@@ -128,7 +119,7 @@ def test_chunked_body_above_limit_returns_413():
 
 
 def test_health_endpoint_unaffected_by_middleware():
-    """/health is not under /analysis/ and must not be affected by the middleware."""
+    """/health is not under /analysis/ and must not be affected by middleware."""
     response = client.get("/health")
 
     assert response.status_code == 200
@@ -136,11 +127,7 @@ def test_health_endpoint_unaffected_by_middleware():
 
 
 def test_projects_endpoint_unaffected_by_middleware():
-    """/projects/ is not under /analysis/ and must not be affected by the middleware.
-
-    A GET to /projects/ will fail with a DB connection error in the test
-    environment, but it must not return 413.
-    """
+    """/projects/ is not under /analysis/ and must not be affected by middleware."""
     response = client.get("/projects/")
 
     assert response.status_code != 413

@@ -1,3 +1,4 @@
+
 from pydantic import BaseModel, Field, field_validator
 
 _MAX_SPEC_CHARS = 100_000
@@ -17,23 +18,26 @@ class AnalysisRequest(BaseModel):
             raise ValueError(
                 f"consumer_sources must not exceed {_MAX_CONSUMER_FILES} files."
             )
+
         for filename, source in v.items():
             if not filename.endswith(".py"):
                 raise ValueError(
                     f"Consumer file '{filename}' must be a Python (.py) file."
                 )
+
             if "/" in filename or "\\" in filename or ".." in filename:
                 raise ValueError(
                     f"Consumer filename '{filename}' must not contain path separators."
                 )
+
             if len(source) > _MAX_SOURCE_CHARS:
                 raise ValueError(
                     f"Consumer file '{filename}' exceeds the maximum allowed size."
                 )
+
         return v
 
 
-# Mirrors the exact dict keys produced by analyze_impact() in engines/impact.py.
 class AffectedConsumer(BaseModel):
     file: str
     line: int
@@ -45,8 +49,11 @@ class BreakingChangeImpact(BaseModel):
     path: str
     operation: str | None
     description: str | None
+    severity: int
     affected_consumers: list[AffectedConsumer]
     impact_count: int
+    risk_score: int
+    risk_level: str
 
 
 class AnalysisResponse(BaseModel):

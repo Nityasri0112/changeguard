@@ -1,3 +1,4 @@
+
 from pathlib import Path
 from unittest.mock import patch
 
@@ -59,12 +60,24 @@ _IMPACT_ITEM = {
     "path": "/users",
     "operation": "GET",
     "description": "removed the required property `email`",
-    "affected_consumers": [{"file": "client.py", "line": 4, "type": "endpoint_reference"}],
+    "severity": 3,
+    "affected_consumers": [
+        {
+            "file": "client.py",
+            "line": 4,
+            "type": "endpoint_reference",
+        }
+    ],
     "impact_count": 1,
+    "risk_score": 75,
+    "risk_level": "high",
 }
 
 _CONSUMER_SOURCES = {
-    "client.py": 'import requests\nresponse = requests.get("https://api.example.com/users")\n'
+    "client.py": (
+        'import requests\n'
+        'response = requests.get("https://api.example.com/users")\n'
+    )
 }
 
 
@@ -74,14 +87,25 @@ def test_run_analysis_happy_path(mock_diff, mock_impact):
     mock_diff.return_value = [_BREAKING_CHANGE]
     mock_impact.return_value = [_IMPACT_ITEM]
 
-    result = run_analysis(_VALID_OLD_SPEC, _VALID_NEW_SPEC, _CONSUMER_SOURCES)
+    result = run_analysis(
+        _VALID_OLD_SPEC,
+        _VALID_NEW_SPEC,
+        _CONSUMER_SOURCES,
+    )
 
     assert len(result) == 1
     assert result[0]["path"] == "/users"
+    assert result[0]["severity"] == 3
     assert result[0]["impact_count"] == 1
+    assert result[0]["risk_score"] == 75
+    assert result[0]["risk_level"] == "high"
     assert result[0]["affected_consumers"][0]["file"] == "client.py"
+
     mock_diff.assert_called_once()
-    mock_impact.assert_called_once_with([_BREAKING_CHANGE], _CONSUMER_SOURCES)
+    mock_impact.assert_called_once_with(
+        [_BREAKING_CHANGE],
+        _CONSUMER_SOURCES,
+    )
 
 
 @patch("app.services.analysis.analyze_impact")
@@ -90,7 +114,11 @@ def test_run_analysis_no_breaking_changes(mock_diff, mock_impact):
     mock_diff.return_value = []
     mock_impact.return_value = []
 
-    result = run_analysis(_VALID_OLD_SPEC, _VALID_NEW_SPEC, _CONSUMER_SOURCES)
+    result = run_analysis(
+        _VALID_OLD_SPEC,
+        _VALID_NEW_SPEC,
+        _CONSUMER_SOURCES,
+    )
 
     assert result == []
     mock_impact.assert_called_once_with([], _CONSUMER_SOURCES)
@@ -106,7 +134,10 @@ def test_run_analysis_oasdiff_not_found(mock_diff):
 
 @patch("app.services.analysis.compare_openapi_specs")
 def test_run_analysis_oasdiff_execution_failure(mock_diff):
-    mock_diff.side_effect = OasdiffExecutionError("non-zero exit", stderr="bad yaml")
+    mock_diff.side_effect = OasdiffExecutionError(
+        "non-zero exit",
+        stderr="bad yaml",
+    )
 
     with pytest.raises(DiffExecutionError):
         run_analysis(_VALID_OLD_SPEC, _VALID_NEW_SPEC, {})
@@ -122,7 +153,11 @@ def test_run_analysis_malformed_json_output(mock_diff):
 
 def test_run_analysis_invalid_consumer_syntax():
     with pytest.raises(ConsumerValidationError) as exc_info:
-        run_analysis(_VALID_OLD_SPEC, _VALID_NEW_SPEC, {"bad.py": "def f(\n"})
+        run_analysis(
+            _VALID_OLD_SPEC,
+            _VALID_NEW_SPEC,
+            {"bad.py": "def f(\n"},
+        )
 
     assert "bad.py" in str(exc_info.value)
 
@@ -140,6 +175,7 @@ paths:
         "200":
           $ref: 'file:///etc/passwd'
 """
+
     with pytest.raises(SpecValidationError) as exc_info:
         run_analysis(spec_with_file_ref, _VALID_NEW_SPEC, {})
 
@@ -159,6 +195,7 @@ paths:
         "200":
           $ref: 'https://attacker.example.com/schema.json'
 """
+
     with pytest.raises(SpecValidationError) as exc_info:
         run_analysis(spec_with_http_ref, _VALID_NEW_SPEC, {})
 
@@ -187,10 +224,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
 """
+
     mock_diff.return_value = []
     mock_impact.return_value = []
 
     result = run_analysis(spec_with_fragment_ref, _VALID_NEW_SPEC, {})
+
     assert result == []
 
 
@@ -215,19 +254,23 @@ def test_run_analysis_temp_files_cleaned_up(mock_diff):
         run_analysis(_VALID_OLD_SPEC, _VALID_NEW_SPEC, {})
 
     assert len(captured_paths) == 2
-    for p in captured_paths:
-        assert not p.exists(), f"Temp file was not cleaned up: {p}"
+
+    for path in captured_paths:
+        assert not path.exists(), f"Temp file was not cleaned up: {path}"
 
 
 @patch("app.services.analysis.analyze_impact")
 @patch("app.services.analysis.compare_openapi_specs")
 def test_run_analysis_engine_output_missing_keys(mock_diff, mock_impact):
     mock_diff.return_value = [_BREAKING_CHANGE]
-    # impact engine returns a dict missing required keys
     mock_impact.return_value = [{"path": "/users"}]
 
     with pytest.raises(EngineOutputError):
-        run_analysis(_VALID_OLD_SPEC, _VALID_NEW_SPEC, _CONSUMER_SOURCES)
+        run_analysis(
+            _VALID_OLD_SPEC,
+            _VALID_NEW_SPEC,
+            _CONSUMER_SOURCES,
+        )
 
 
 @patch("app.services.analysis.analyze_impact")
@@ -237,4 +280,8 @@ def test_run_analysis_engine_output_not_a_list(mock_diff, mock_impact):
     mock_impact.return_value = {"unexpected": "dict"}
 
     with pytest.raises(EngineOutputError):
-        run_analysis(_VALID_OLD_SPEC, _VALID_NEW_SPEC, _CONSUMER_SOURCES)
+        run_analysis(
+            _VALID_OLD_SPEC,
+            _VALID_NEW_SPEC,
+            _CONSUMER_SOURCES,
+        )
