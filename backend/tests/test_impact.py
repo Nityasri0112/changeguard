@@ -8,6 +8,7 @@ def test_analyze_impact_finds_affected_consumer():
             "path": "/users",
             "operation": "GET",
             "text": "GET /users was removed",
+            "level": 3,
         }
     ]
 
@@ -26,5 +27,6 @@ response = requests.get("https://api.example.com/users")
 
     assert len(result) == 1
     assert result[0]["path"] == "/users"
+    assert result[0]["severity"] == 3
     assert result[0]["impact_count"] == 1
     assert result[0]["affected_consumers"][0]["file"] == "client.py"
